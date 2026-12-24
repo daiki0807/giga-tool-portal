@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>デジ活ツール 管理・一覧（先生用）</title>
+    <meta name="description" content="児童の学習で使用するデジタルツールをFirebaseで管理できるダッシュボード">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #f0f4f8;
+            --bg-secondary: #ffffff;
+            --text-primary: #1a202c;
+            --text-secondary: #4a5568;
+            --text-muted: #718096;
+            --border-color: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --radius: 12px;
+            --radius-sm: 8px;
+
+            /* 教科別カラー */
+            --color-kokugo: #ef4444;
+            --color-sansu: #3b82f6;
+            --color-rika: #22c55e;
+            --color-shakai: #f97316;
+            --color-eigo: #a855f7;
+            --color-ongaku: #ec4899;
+            --color-zuko: #eab308;
+            --color-taiiku: #06b6d4;
+            --color-sonota: #6b7280;
+            --color-dotoku: #14b8a6;
+            --color-kateika: #f43f5e;
+            --color-sogo: #6366f1;
+            --color-gakkatsu: #84cc16;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'Meiryo', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* ヘッダー */
+        .header {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            box-shadow: var(--shadow-lg);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .header h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header h1::before {
+            content: '☁️';
+            font-size: 1.35rem;
+        }
+
+        .auth-container {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .header-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            padding: 0.5rem 0.95rem;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .header-btn:hover {
+            background: white;
+            color: #1a202c;
+        }
+
+        .header-btn.student-btn {
+            background: #3182ce;
+            border-color: #3182ce;
+        }
+
+        .header-btn.student-btn:hover {
+            background: #2b6cb0;
+            color: white;
+        }
+
+        .header-btn.share-btn {
+            background: #0d9488;
+            border-color: #0d9488;
+        }
+
+        .header-btn.share-btn:hover {
+            background: #0f766e;
+            color: white;
+        }
+
+        .add-btn {
+            background: #f59e0b;
+            color: #1a202c;
+            border: none;
+            padding: 0.55rem 1.15rem;
+            border-radius: 50px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            white-space: nowrap;
+        }
+
+        .add-btn:hover {
+            background: #fbbf24;
+            transform: translateY(-1px);
+        }
+
+        .user-info {
+            font-size: 0.8rem;
+            color: #cbd5e0;
+            padding: 0 0.25rem;
+        }
+
+        /* メインコンテナ */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        /* フィルター・検索バー */
+        .filter-container {
+            display: flex;
+            gap: 0.85rem;
+            margin-bottom: 1rem;
+            align-items: center;
+            background: var(--bg-secondary);
+            padding: 0.9rem 1.1rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .filter-group select {
+            padding: 0.45rem 0.65rem;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-primary);
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.2s ease;
+            cursor: pointer;
+        }
+
+        .filter-group select:focus {
+            border-color: #2d3748;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.48rem 2.2rem 0.48rem 2.1rem;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-primary);
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            outline: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: #2d3748;
+            background: white;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.65rem;
+            font-size: 0.9rem;
+            pointer-events: none;
+            color: var(--text-muted);
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 0.5rem;
+            background: none;
+            border: none;
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: none;
+            line-height: 1;
+            padding: 0.2rem;
+        }
+
+        .search-clear:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.85rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            padding: 0 0.25rem;
+        }
+
+        .status-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .mini-action-btn {
+            background: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.3rem 0.7rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mini-action-btn:hover {
+            background: #edf2f7;
+            color: var(--text-primary);
+        }
+
+        .mini-action-btn.unpin-all-btn {
+            border-color: #f6ad55;
+            background: #fffaf0;
+            color: #c05621;
+        }
+
+        .mini-action-btn.unpin-all-btn:hover {
+            background: #feebc8;
+        }
+
+        /* 教科タブ */
+        .subject-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-bottom: 1.5rem;
+            background: var(--bg-secondary);
+            padding: 0.85rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .tab-btn {
+            padding: 0.5rem 0.95rem;
+            border: none;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .tab-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow);
+        }
+
+        .tab-btn.active {
+            color: white;
+            box-shadow: var(--shadow);
+        }
+
+        .tab-count {
+            font-size: 0.72rem;
+            padding: 0.05rem 0.42rem;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.08);
+            color: inherit;
+        }
+
+        .tab-btn.active .tab-count {
+            background: rgba(255, 255, 255, 0.25);
+            color: white;
+        }
+
+        .tab-btn[data-subject="all"].active { background: #2d3748; }
+        .tab-btn[data-subject="国語"].active { background: var(--color-kokugo); }
+        .tab-btn[data-subject="算数"].active { background: var(--color-sansu); }
+        .tab-btn[data-subject="理科"].active { background: var(--color-rika); }
+        .tab-btn[data-subject="社会"].active { background: var(--color-shakai); }
+        .tab-btn[data-subject="英語"].active { background: var(--color-eigo); }
+        .tab-btn[data-subject="音楽"].active { background: var(--color-ongaku); }
+        .tab-btn[data-subject="図工"].active { background: var(--color-zuko); }
+        .tab-btn[data-subject="体育"].active { background: var(--color-taiiku); }
+        .tab-btn[data-subject="その他"].active { background: var(--color-sonota); }
+        .tab-btn[data-subject="道徳"].active { background: var(--color-dotoku); }
+        .tab-btn[data-subject="家庭科"].active { background: var(--color-kateika); }
+        .tab-btn[data-subject="総合"].active { background: var(--color-sogo); }
+        .tab-btn[data-subject="学活"].active { background: var(--color-gakkatsu); }
+
+        /* ツールグリッド */
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+            gap: 1.25rem;
+        }
+
+        /* ツールカード */
+        .tool-card {
+            background: var(--bg-secondary);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: all 0.2s ease;
+            position: relative;
+            border: 2px solid transparent;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .tool-card.is-pinned {
+            border-color: #f59e0b;
+            background: linear-gradient(180deg, #fffbeb 0%, #ffffff 38%);
+        }
+
+        .tool-card.is-hidden {
+            opacity: 0.68;
+            background: #f8fafc;
+            border-style: dashed;
+            border-color: #cbd5e0;
+        }
+
+        .card-header {
+            height: 7px;
+            width: 100%;
+            background: var(--color-sonota);
+        }
+
+        .card-header.国語, .card-subject.国語 { background: var(--color-kokugo); }
+        .card-header.算数, .card-subject.算数 { background: var(--color-sansu); }
+        .card-header.理科, .card-subject.理科 { background: var(--color-rika); }
+        .card-header.社会, .card-subject.社会 { background: var(--color-shakai); }
+        .card-header.英語, .card-subject.英語 { background: var(--color-eigo); }
+        .card-header.音楽, .card-subject.音楽 { background: var(--color-ongaku); }
+        .card-header.図工, .card-subject.図工 { background: var(--color-zuko); }
+        .card-header.体育, .card-subject.体育 { background: var(--color-taiiku); }
+        .card-header.その他, .card-subject.その他 { background: var(--color-sonota); }
+        .card-header.道徳, .card-subject.道徳 { background: var(--color-dotoku); }
+        .card-header.家庭科, .card-subject.家庭科 { background: var(--color-kateika); }
+        .card-header.総合, .card-subject.総合 { background: var(--color-sogo); }
+        .card-header.学活, .card-subject.学活 { background: var(--color-gakkatsu); }
+
+        .card-content {
+            padding: 1.1rem 1.2rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .card-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-bottom: 0.55rem;
+        }
+
+        .tool-meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            align-items: center;
+        }
+
+        .meta-badge {
+            background: #edf2f7;
+            padding: 0.15rem 0.48rem;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .pin-badge {
+            background: #fef3c7;
+            color: #b45309;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+
+        .hidden-badge {
+            background: #e2e8f0;
+            color: #4a5568;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+
+        .quick-toggles {
+            display: flex;
+            gap: 0.3rem;
+            flex-shrink: 0;
+        }
+
+        .icon-toggle-btn {
+            background: #f7fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.15s;
+        }
+
+        .icon-toggle-btn:hover {
+            background: #edf2f7;
+            transform: scale(1.06);
+        }
+
+        .icon-toggle-btn.active-pin {
+            background: #fef3c7;
+            border-color: #f59e0b;
+        }
+
+        .icon-toggle-btn.active-hide {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+        }
+
+        .subject-unit-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.55rem;
+        }
+
+        .card-subject {
+            display: inline-block;
+            padding: 0.2rem 0.65rem;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: white;
+            background: var(--color-sonota);
+        }
+
+        .card-unit {
+            display: inline-block;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #2b6cb0;
+            background: #ebf8ff;
+            border: 1px solid #bee3f8;
+            padding: 0.15rem 0.55rem;
+            border-radius: 50px;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .card-title-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .card-custom-icon {
+            font-size: 1.45rem;
+            line-height: 1.25;
+            flex-shrink: 0;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.35;
+            word-break: break-word;
+        }
+
+        .card-memo {
+            font-size: 0.83rem;
+            color: #2d3748;
+            background: #f7fafc;
+            border-left: 3px solid #cbd5e0;
+            padding: 0.35rem 0.6rem;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 0.5rem;
+            word-break: break-word;
+        }
+
+        .card-url {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            word-break: break-all;
+            margin-bottom: 0.85rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .card-actions-wrap {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 0.4rem;
+        }
+
+        .card-btn {
+            flex: 1;
+            padding: 0.5rem 0.4rem;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+            white-space: nowrap;
+        }
+
+        .open-btn {
+            flex: 1.6;
+            background: #2d3748;
+            color: white;
+        }
+
+        .open-btn:hover {
+            background: #1a202c;
+        }
+
+        .sub-action-btn {
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+
+        .sub-action-btn:hover {
+            background: #e2e8f0;
+            color: var(--text-primary);
+        }
+
+        .edit-btn {
+            background: #edf2f7;
+            color: #2d3748;
+        }
+
+        .edit-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .dup-btn {
+            background: #ebf8ff;
+            color: #2b6cb0;
+        }
+
+        .dup-btn:hover {
+            background: #bee3f8;
+        }
+
+        .delete-btn {
+            background: #fee2e2;
+            color: #dc2626;
+            flex: 0.55;
+        }
+
+        .delete-btn:hover {
+            background: #fecaca;
+        }
+
+        /* モーダル共通 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: var(--radius);
+            max-width: 540px;
+            width: 100%;
+            max-height: 92vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            animation: modalSlideIn 0.22s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from { opacity: 0; transform: translateY(-14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-header {
+            padding: 1.15rem 1.4rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 2;
+        }
+
+        .modal-header h2 {
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            line-height: 1;
+        }
+
+        .close-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 1.25rem 1.4rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 0.35rem;
+            color: var(--text-primary);
+        }
+
+        .optional-tag {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-left: 0.35rem;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="url"],
+        .form-group select {
+            width: 100%;
+            padding: 0.65rem 0.85rem;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            transition: border-color 0.2s ease;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #2d3748;
+        }
+
+        .emoji-picker-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.45rem;
+        }
+
+        .emoji-picker-row input {
+            width: 90px !important;
+            text-align: center;
+            font-size: 1.2rem !important;
+        }
+
+        .emoji-presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+        }
+
+        .emoji-chip {
+            background: #f7fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 0.25rem 0.45rem;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .emoji-chip:hover {
+            background: #edf2f7;
+        }
+
+        .checkbox-row {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            background: #f8fafc;
+            padding: 0.85rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            margin-bottom: 1.1rem;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 0.85rem;
+            background: #2d3748;
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .submit-btn:hover {
+            background: #1a202c;
+        }
+
+        /* クラス専用リンク・QRモーダル */
+        .share-url-box {
+            background: #f7fafc;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 0.65rem 0.8rem;
+            font-size: 0.82rem;
+            word-break: break-all;
+            color: var(--text-primary);
+            margin-bottom: 0.75rem;
+            font-family: monospace;
+        }
+
+        .qr-display-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.2rem;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            margin: 0.85rem 0;
+        }
+
+        /* トースト通知 */
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            background: #1a202c;
+            color: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 50px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: var(--shadow-lg);
+            z-index: 3000;
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 読み込み中表示 */
+        #loadingOverlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.72);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .spinner {
+            width: 38px;
+            height: 38px;
+            border: 4px solid var(--border-color);
+            border-top: 4px solid #2d3748;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 空状態 */
+        .empty-state {
+            text-align: center;
+            padding: 3.5rem 1.5rem;
+            color: var(--text-secondary);
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .empty-state-icon {
+            font-size: 3.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .empty-state h3 {
+            font-size: 1.15rem;
+            margin-bottom: 0.4rem;
+            color: var(--text-primary);
+        }
+
+        @media (max-width: 768px) {
+            .header { padding: 0.85rem 1rem; }
+            .header-content { flex-direction: column; align-items: stretch; }
+            .auth-container { justify-content: flex-start; }
+            .container { padding: 1rem; }
+            .tools-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="loadingOverlay">
+        <div class="spinner"></div>
+        <p>読み込み中...</p>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <header class="header">
+        <div class="header-content">
+            <h1>デジ活ツール（先生用）</h1>
+            <div class="auth-container">
+                <a href="view.html" id="studentViewLink" class="header-btn student-btn">👧 児童用ページ</a>
+                <button class="header-btn share-btn" id="openShareModalBtn">🔗 クラス専用URL・QR</button>
+                <button class="header-btn" id="backupBtn" style="display: none;" title="登録データをJSONファイルとして手元に保存します">💾 バックアップ</button>
+                <button class="header-btn" id="manageYearsBtn" style="display: none;">📅 年度管理</button>
+                <button class="add-btn" id="openModalBtn" style="display: none;">＋ ツールを追加</button>
+                <div id="userInfo" class="user-info" style="display: none;"></div>
+                <button class="header-btn" id="loginBtn">管理者ログイン</button>
+                <button class="header-btn" id="logoutBtn" style="display: none;">ログアウト</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="filter-container">
+            <div class="filter-group">
+                <label for="filterYear">年度:</label>
+                <select id="filterYear">
+                    <option value="all">すべての年度</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filterGrade">学年:</label>
+                <select id="filterGrade">
+                    <option value="all">すべての学年</option>
+                    <option value="1年生">1年生</option>
+                    <option value="2年生">2年生</option>
+                    <option value="3年生">3年生</option>
+                    <option value="4年生">4年生</option>
+                    <option value="5年生">5年生</option>
+                    <option value="6年生">6年生</option>
+                </select>
+            </div>
+            <div class="filter-group" id="visibilityFilterGroup" style="display: none;">
+                <label for="filterVisibility">状態:</label>
+                <select id="filterVisibility">
+                    <option value="all">すべて（非表示含む）</option>
+                    <option value="visible">公開中のみ</option>
+                    <option value="pinned">⭐ ピン留め中</option>
+                    <option value="hidden">🙈 非表示のみ</option>
+                </select>
+            </div>
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="ツール名・単元名・メモで検索...">
+                <button type="button" class="search-clear" id="searchClearBtn" title="クリア">&times;</button>
+            </div>
+        </div>
+
+        <div class="filter-status-bar">
+            <div id="resultSummary">読み込み中...</div>
+            <div class="status-actions">
+                <button type="button" class="mini-action-btn unpin-all-btn" id="unpinAllBtn" style="display: none;">⭐ ピン留めをすべて解除</button>
+                <button type="button" class="mini-action-btn" id="resetFiltersBtn" style="display: none;">🔄 絞り込みをリセット</button>
+            </div>
+        </div>
+
+        <nav class="subject-tabs" id="subjectTabs">
+            <button class="tab-btn active" data-subject="all">📚 すべて</button>
+            <button class="tab-btn" data-subject="国語">📖 国語</button>
+            <button class="tab-btn" data-subject="算数">🔢 算数</button>
+            <button class="tab-btn" data-subject="理科">🔬 理科</button>
+            <button class="tab-btn" data-subject="社会">🌍 社会</button>
+            <button class="tab-btn" data-subject="英語">🔤 英語</button>
+            <button class="tab-btn" data-subject="音楽">🎵 音楽</button>
+            <button class="tab-btn" data-subject="図工">🎨 図工</button>
+            <button class="tab-btn" data-subject="体育">⚽ 体育</button>
+            <button class="tab-btn" data-subject="道徳">🧡 道徳</button>
+            <button class="tab-btn" data-subject="家庭科">🍳 家庭科</button>
+            <button class="tab-btn" data-subject="総合">🔍 総合</button>
+            <button class="tab-btn" data-subject="学活">🏫 学活</button>
+            <button class="tab-btn" data-subject="その他">📁 その他</button>
+        </nav>
+
+        <div class="tools-grid" id="toolsGrid"></div>
+
+        <div class="empty-state" id="emptyState" style="display: none;">
+            <div class="empty-state-icon">📭</div>
+            <h3 id="emptyStateTitle">条件に一致するツールがありません</h3>
+            <p id="emptyStateDesc">絞り込み条件を変えるか、「＋ ツールを追加」から登録してください</p>
+        </div>
+    </main>
+
+    <!-- 追加/編集モーダル -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">ツールを追加</h2>
+                <button class="close-btn" id="closeModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="toolForm">
+                    <input type="hidden" id="toolId">
+                    <div class="form-group">
+                        <label for="toolName">ツール名 *</label>
+                        <input type="text" id="toolName" placeholder="例: NHK for School / わり算れんしゅう" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="toolUrl">URL *</label>
+                        <input type="url" id="toolUrl" placeholder="例: https://..." required>
+                    </div>
+                    <div class="form-group" style="display: flex; gap: 0.75rem;">
+                        <div style="flex: 1;">
+                            <label for="toolYear">年度</label>
+                            <select id="toolYear">
+                                <option value="全年度">全年度</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label for="toolGrade">学年</label>
+                            <select id="toolGrade">
+                                <option value="全学年">全学年</option>
+                                <option value="1年生">1年生</option>
+                                <option value="2年生">2年生</option>
+                                <option value="3年生">3年生</option>
+                                <option value="4年生">4年生</option>
+                                <option value="5年生">5年生</option>
+                                <option value="6年生">6年生</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="toolSubject">教科 *</label>
+                        <select id="toolSubject" required>
+                            <option value="">選択してください</option>
+                            <option value="国語">国語</option>
+                            <option value="算数">算数</option>
+                            <option value="理科">理科</option>
+                            <option value="社会">社会</option>
+                            <option value="英語">英語</option>
+                            <option value="音楽">音楽</option>
+                            <option value="図工">図工</option>
+                            <option value="体育">体育</option>
+                            <option value="道徳">道徳</option>
+                            <option value="家庭科">家庭科</option>
+                            <option value="総合">総合</option>
+                            <option value="学活">学活</option>
+                            <option value="その他">その他</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="toolUnit">単元名・カテゴリ<span class="optional-tag">（任意）</span></label>
+                        <input type="text" id="toolUnit" placeholder="例: なくそう、こわい火事 / かけ算の筆算">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="toolMemo">児童へのひとことメモ<span class="optional-tag">（任意・児童カードに表示）</span></label>
+                        <input type="text" id="toolMemo" placeholder="例: しらべるページ / スロー・ミディアム・ハイから選ぼう">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="toolIcon">目印アイコン（絵文字）<span class="optional-tag">（任意・未入力なら教科アイコン）</span></label>
+                        <div class="emoji-picker-row">
+                            <input type="text" id="toolIcon" placeholder="例: 🚒" maxlength="4">
+                            <button type="button" class="mini-action-btn" id="clearEmojiBtn">クリア</button>
+                        </div>
+                        <div class="emoji-presets" id="emojiPresets">
+                            <button type="button" class="emoji-chip" data-emoji="💻">💻</button>
+                            <button type="button" class="emoji-chip" data-emoji="📝">📝</button>
+                            <button type="button" class="emoji-chip" data-emoji="🔍">🔍</button>
+                            <button type="button" class="emoji-chip" data-emoji="📊">📊</button>
+                            <button type="button" class="emoji-chip" data-emoji="🎮">🎮</button>
+                            <button type="button" class="emoji-chip" data-emoji="🎬">🎬</button>
+                            <button type="button" class="emoji-chip" data-emoji="🗺️">🗺️</button>
+                            <button type="button" class="emoji-chip" data-emoji="🚒">🚒</button>
+                            <button type="button" class="emoji-chip" data-emoji="🧪">🧪</button>
+                            <button type="button" class="emoji-chip" data-emoji="📐">📐</button>
+                            <button type="button" class="emoji-chip" data-emoji="📖">📖</button>
+                            <button type="button" class="emoji-chip" data-emoji="🎨">🎨</button>
+                            <button type="button" class="emoji-chip" data-emoji="🎵">🎵</button>
+                            <button type="button" class="emoji-chip" data-emoji="🏃">🏃</button>
+                            <button type="button" class="emoji-chip" data-emoji="✨">✨</button>
+                        </div>
+                    </div>
+
+                    <div class="checkbox-row">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="toolPinned">
+                            <span>⭐ 「いま使うツール」として最上部にピン留めする</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="toolHidden">
+                            <span>🙈 児童用ページでは非表示にする（アーカイブ保管）</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="submit-btn" id="submitBtn">追加する</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- クラス専用リンク・QRモーダル -->
+    <div class="modal-overlay" id="shareModalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>🔗 児童用クラス専用リンク・QR</h2>
+                <button class="close-btn" id="closeShareModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 0.9rem;">
+                    Chromebookのお気に入り登録や、Teams・ロイロノートでの配布に使える専用URLです。
+                </p>
+                <div class="form-group" style="display: flex; gap: 0.75rem;">
+                    <div style="flex: 1;">
+                        <label for="shareYear">固定する年度</label>
+                        <select id="shareYear">
+                            <option value="all">指定しない（全年度）</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1;">
+                        <label for="shareGrade">固定する学年</label>
+                        <select id="shareGrade">
+                            <option value="all">指定しない（全学年）</option>
+                            <option value="1年生">1年生</option>
+                            <option value="2年生">2年生</option>
+                            <option value="3年生">3年生</option>
+                            <option value="4年生">4年生</option>
+                            <option value="5年生">5年生</option>
+                            <option value="6年生">6年生</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="shareSubject">最初に開く教科タブ</label>
+                    <select id="shareSubject">
+                        <option value="all">すべて（全教科タブを表示）</option>
+                        <option value="国語">国語</option>
+                        <option value="算数">算数</option>
+                        <option value="理科">理科</option>
+                        <option value="社会">社会</option>
+                        <option value="英語">英語</option>
+                        <option value="音楽">音楽</option>
+                        <option value="図工">図工</option>
+                        <option value="体育">体育</option>
+                        <option value="道徳">道徳</option>
+                        <option value="家庭科">家庭科</option>
+                        <option value="総合">総合</option>
+                        <option value="学活">学活</option>
+                        <option value="その他">その他</option>
+                    </select>
+                </div>
+                <div class="checkbox-row" style="margin-bottom: 0.9rem;">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="shareLockUi" checked>
+                        <span>児童画面の「年度・学年変更」と「先生用ページへ」を隠す（誤操作防止・推奨）</span>
+                    </label>
+                </div>
+
+                <div class="share-url-box" id="generatedShareUrl"></div>
+
+                <div style="display: flex; gap: 0.6rem; margin-bottom: 0.5rem;">
+                    <button type="button" class="submit-btn" id="copyShareUrlBtn" style="flex: 1.4; padding: 0.7rem;">📋 URLをコピー</button>
+                    <a href="view.html" target="_blank" id="previewShareUrlBtn" class="submit-btn"
+                        style="flex: 1; padding: 0.7rem; background: #3182ce; text-decoration: none; text-align: center;">🚀 プレビュー</a>
+                </div>
+
+                <div class="qr-display-wrap">
+                    <div id="shareQrContainer"></div>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.6rem;">電子黒板に映して読み取ることもできます</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 個別ツールQR拡大モーダル -->
+    <div class="modal-overlay" id="toolQrModalOverlay">
+        <div class="modal" style="max-width: 400px; text-align: center;">
+            <div class="modal-header">
+                <h2 id="toolQrTitle" style="font-size: 1.05rem;">QRコード</h2>
+                <button class="close-btn" id="closeToolQrModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="qr-display-wrap" style="border: none; margin: 0.25rem 0;">
+                    <div id="toolQrContainer"></div>
+                </div>
+                <button type="button" class="submit-btn" id="copyToolQrUrlBtn" style="margin-top: 0.5rem; padding: 0.7rem;">📋 このツールのURLをコピー</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 削除確認モーダル -->
+    <div class="modal-overlay" id="deleteModalOverlay">
+        <div class="modal" style="max-width: 440px;">
+            <div class="modal-header">
+                <h2>削除の確認</h2>
+                <button class="close-btn" id="closeDeleteModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>本当にこのツールを完全に削除しますか？</p>
+                <p style="font-size: 0.84rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                    ※一時的に児童画面から隠したいだけの場合は、カードの「👁️」ボタンで非表示（アーカイブ）にできます。
+                </p>
+                <p id="deleteToolName" style="font-weight: bold; margin: 1rem 0; padding: 0.6rem; background: #f7fafc; border-radius: 6px;"></p>
+                <div style="display: flex; gap: 0.75rem; margin-top: 1.2rem;">
+                    <button class="submit-btn" id="confirmDeleteBtn" style="background: #dc2626;">削除する</button>
+                    <button class="submit-btn" id="cancelDeleteBtn" style="background: #cbd5e0; color: #2d3748;">キャンセル</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 年度管理モーダル -->
+    <div class="modal-overlay" id="yearModalOverlay">
+        <div class="modal" style="max-width: 440px;">
+            <div class="modal-header">
+                <h2>年度を管理</h2>
+                <button class="close-btn" id="closeYearModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom: 1rem;">
+                    <ul id="yearList" style="list-style: none; padding: 0; max-height: 280px; overflow-y: auto;"></ul>
+                </div>
+                <div class="form-group" style="display: flex; gap: 0.5rem; margin-bottom: 0;">
+                    <input type="text" id="newYearInput" placeholder="例: 2027年度" style="flex: 1;">
+                    <button class="submit-btn" id="addYearBtn" style="width: auto; padding: 0.5rem 1.4rem;">追加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.2/firebase-app.js";
+        import {
+            getFirestore,
+            collection,
+            addDoc,
+            getDocs,
+            updateDoc,
+            deleteDoc,
+            doc,
+            getDoc,
+            setDoc,
+            serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/10.7.2/firebase-firestore.js";
+        import {
+            getAuth,
+            signInWithPopup,
+            GoogleAuthProvider,
+            onAuthStateChanged,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.7.2/firebase-auth.js";
+
+        // 管理者のメールアドレスは書かず、変換した値だけで照合する
+        const ADMIN_EMAIL_HASH = '9010f2adb7aab1dc0b70928fe93e96cdefb2aa4c686e4a79b88d329fa74789a7';
+        async function isAdminUser(user) {
+            if (!user || !user.email) return false;
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user.email));
+            const hex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+            return hex === ADMIN_EMAIL_HASH;
+        }
+        const PREFS_KEY = 'giga_portal_admin_prefs_v1';
+
+        const SUBJECT_EMOJIS = {
+            '国語': '📖', '算数': '🔢', '理科': '🔬', '社会': '🌍',
+            '英語': '🔤', '音楽': '🎵', '図工': '🎨', '体育': '⚽',
+            '道徳': '🧡', '家庭科': '🍳', '総合': '🔍', '学活': '🏫',
+            'その他': '📁'
+        };
+
+        // Firebase設定（既存と同一）
+        const firebaseConfig = {
+            apiKey: "AIzaSyBx2B8AemAyoXFNR6kmWk1OCsnUNHFc4kI",
+            authDomain: "gen-lang-client-0309545089.firebaseapp.com",
+            projectId: "gen-lang-client-0309545089",
+            storageBucket: "gen-lang-client-0309545089.firebasestorage.app",
+            messagingSenderId: "400466016438",
+            appId: "1:400466016438:web:eed4fc62974097e26cce17",
+            measurementId: "G-XL68PEV1QD"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        const toolsCol = collection(db, 'tools');
+
+        function toMillis(ts) {
+            if (!ts) return 0;
+            if (typeof ts.toMillis === 'function') return ts.toMillis();
+            if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+            return 0;
+        }
+
+        // 年度管理クラス（読み込み時は書き込みを行わず既存データを完全保護）
+        class YearManager {
+            constructor() {
+                this.years = ['2026年度'];
+            }
+            async loadYears() {
+                try {
+                    const docRef = doc(db, 'config', 'general');
+                    const docSnap = await getDoc(docRef);
+                    if (docSnap.exists() && Array.isArray(docSnap.data().years) && docSnap.data().years.length > 0) {
+                        this.years = [...docSnap.data().years];
+                    }
+                    return this.years;
+                } catch (error) {
+                    console.error("Error loading years:", error);
+                    return this.years;
+                }
+            }
+            async addYear(newYear) {
+                if (!this.years.includes(newYear)) {
+                    this.years.push(newYear);
+                    this.years.sort().reverse();
+                    await this.saveYears();
+                }
+            }
+            async deleteYear(target) {
+                this.years = this.years.filter(y => y !== target);
+                await this.saveYears();
+            }
+            async saveYears() {
+                const docRef = doc(db, 'config', 'general');
+                await setDoc(docRef, { years: this.years }, { merge: true });
+            }
+        }
+
+        // データ管理クラス（既存ドキュメント構造に100%後方互換）
+        class ToolManager {
+            constructor() {
+                this.tools = [];
+            }
+
+            async loadTools() {
+                try {
+                    const querySnapshot = await getDocs(toolsCol);
+                    const loaded = querySnapshot.docs.map(d => ({
+                        id: d.id,
+                        ...d.data()
+                    }));
+                    this.tools = this.sortTools(loaded);
+                    return this.tools;
+                } catch (error) {
+                    console.error("Error loading tools:", error);
+                    alert("データの読み込みに失敗しました。ネットワーク接続を確認してください。");
+                    return [];
+                }
+            }
+
+            sortTools(list) {
+                return [...list].sort((a, b) => {
+                    const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+                    if (pinDiff !== 0) return pinDiff;
+                    return toMillis(b.createdAt) - toMillis(a.createdAt);
+                });
+            }
+
+            async addTool(tool) {
+                const docRef = await addDoc(toolsCol, {
+                    ...tool,
+                    createdAt: serverTimestamp()
+                });
+                return { id: docRef.id, ...tool };
+            }
+
+            async updateTool(id, toolData) {
+                const toolRef = doc(db, 'tools', id);
+                await updateDoc(toolRef, toolData);
+                const idx = this.tools.findIndex(t => t.id === id);
+                if (idx !== -1) {
+                    this.tools[idx] = { ...this.tools[idx], ...toolData };
+                    this.tools = this.sortTools(this.tools);
+                }
+                return { id, ...toolData };
+            }
+
+            async deleteTool(id) {
+                const toolRef = doc(db, 'tools', id);
+                await deleteDoc(toolRef);
+            }
+
+            matchesBaseFilter(tool, { year = 'all', grade = 'all', visibility = 'all', keyword = '', isAdmin = false }) {
+                if (!isAdmin && tool.hidden) return false;
+
+                if (isAdmin) {
+                    if (visibility === 'visible' && tool.hidden) return false;
+                    if (visibility === 'pinned' && !tool.pinned) return false;
+                    if (visibility === 'hidden' && !tool.hidden) return false;
+                }
+
+                if (year !== 'all') {
+                    if (tool.year && tool.year !== '全年度' && tool.year !== year) return false;
+                }
+                if (grade !== 'all') {
+                    if (tool.grade && tool.grade !== '全学年' && tool.grade !== grade) return false;
+                }
+                if (keyword) {
+                    const q = keyword.toLowerCase();
+                    const hay = [
+                        tool.name || '',
+                        tool.unit || '',
+                        tool.memo || '',
+                        tool.subject || '',
+                        tool.url || ''
+                    ].join(' ').toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            }
+
+            getTools(filters) {
+                const { subject = 'all' } = filters;
+                return this.tools.filter(t => {
+                    if (subject !== 'all' && t.subject !== subject) return false;
+                    return this.matchesBaseFilter(t, filters);
+                });
+            }
+
+            getSubjectCounts(filters) {
+                const counts = { all: 0 };
+                this.tools.forEach(t => {
+                    if (!this.matchesBaseFilter(t, filters)) return;
+                    counts.all += 1;
+                    const subj = t.subject || 'その他';
+                    counts[subj] = (counts[subj] || 0) + 1;
+                });
+                return counts;
+            }
+
+            getToolById(id) {
+                return this.tools.find(t => t.id === id);
+            }
+        }
+
+        // UIコントローラー
+        class UIController {
+            constructor(toolManager, yearManager) {
+                this.toolManager = toolManager;
+                this.yearManager = yearManager;
+                this.currentSubject = 'all';
+                this.currentYear = 'all';
+                this.currentGrade = 'all';
+                this.currentVisibility = 'all';
+                this.searchKeyword = '';
+                this.editingId = null;
+                this.pendingDeleteId = null;
+                this.currentQrUrl = '';
+                this.isAdmin = false;
+                this.toastTimer = null;
+
+                this.initElements();
+                this.initEventListeners();
+                this.initializeApp();
+            }
+
+            initElements() {
+                this.toolsGrid = document.getElementById('toolsGrid');
+                this.emptyState = document.getElementById('emptyState');
+                this.resultSummary = document.getElementById('resultSummary');
+                this.resetFiltersBtn = document.getElementById('resetFiltersBtn');
+                this.unpinAllBtn = document.getElementById('unpinAllBtn');
+                this.studentViewLink = document.getElementById('studentViewLink');
+
+                this.modalOverlay = document.getElementById('modalOverlay');
+                this.modalTitle = document.getElementById('modalTitle');
+                this.toolForm = document.getElementById('toolForm');
+                this.toolIdInput = document.getElementById('toolId');
+                this.toolNameInput = document.getElementById('toolName');
+                this.toolUrlInput = document.getElementById('toolUrl');
+                this.toolYearInput = document.getElementById('toolYear');
+                this.toolGradeInput = document.getElementById('toolGrade');
+                this.toolSubjectInput = document.getElementById('toolSubject');
+                this.toolUnitInput = document.getElementById('toolUnit');
+                this.toolMemoInput = document.getElementById('toolMemo');
+                this.toolIconInput = document.getElementById('toolIcon');
+                this.toolPinnedInput = document.getElementById('toolPinned');
+                this.toolHiddenInput = document.getElementById('toolHidden');
+                this.submitBtn = document.getElementById('submitBtn');
+
+                this.subjectTabs = document.getElementById('subjectTabs');
+                this.filterYear = document.getElementById('filterYear');
+                this.filterGrade = document.getElementById('filterGrade');
+                this.filterVisibility = document.getElementById('filterVisibility');
+                this.visibilityFilterGroup = document.getElementById('visibilityFilterGroup');
+                this.searchInput = document.getElementById('searchInput');
+                this.searchClearBtn = document.getElementById('searchClearBtn');
+                this.loadingOverlay = document.getElementById('loadingOverlay');
+                this.toastEl = document.getElementById('toast');
+
+                // 認証・ヘッダー要素
+                this.loginBtn = document.getElementById('loginBtn');
+                this.logoutBtn = document.getElementById('logoutBtn');
+                this.userInfo = document.getElementById('userInfo');
+                this.openModalBtn = document.getElementById('openModalBtn');
+                this.manageYearsBtn = document.getElementById('manageYearsBtn');
+                this.backupBtn = document.getElementById('backupBtn');
+
+                // 共有モーダル要素
+                this.openShareModalBtn = document.getElementById('openShareModalBtn');
+                this.shareModalOverlay = document.getElementById('shareModalOverlay');
+                this.shareYear = document.getElementById('shareYear');
+                this.shareGrade = document.getElementById('shareGrade');
+                this.shareSubject = document.getElementById('shareSubject');
+                this.shareLockUi = document.getElementById('shareLockUi');
+                this.generatedShareUrl = document.getElementById('generatedShareUrl');
+                this.copyShareUrlBtn = document.getElementById('copyShareUrlBtn');
+                this.previewShareUrlBtn = document.getElementById('previewShareUrlBtn');
+                this.shareQrContainer = document.getElementById('shareQrContainer');
+
+                // 個別QRモーダル要素
+                this.toolQrModalOverlay = document.getElementById('toolQrModalOverlay');
+                this.toolQrTitle = document.getElementById('toolQrTitle');
+                this.toolQrContainer = document.getElementById('toolQrContainer');
+                this.copyToolQrUrlBtn = document.getElementById('copyToolQrUrlBtn');
+
+                // 年度モーダル要素
+                this.yearModalOverlay = document.getElementById('yearModalOverlay');
+                this.closeYearModalBtn = document.getElementById('closeYearModalBtn');
+                this.yearList = document.getElementById('yearList');
+                this.newYearInput = document.getElementById('newYearInput');
+                this.addYearBtn = document.getElementById('addYearBtn');
+
+                // 削除モーダル要素
+                this.deleteModalOverlay = document.getElementById('deleteModalOverlay');
+                this.deleteToolName = document.getElementById('deleteToolName');
+                this.confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+                this.cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+            }
+
+            initEventListeners() {
+                this.loginBtn.addEventListener('click', () => this.handleLogin());
+                this.logoutBtn.addEventListener('click', () => this.handleLogout());
+
+                // 追加・編集モーダル
+                this.openModalBtn.addEventListener('click', () => this.openModal());
+                document.getElementById('closeModalBtn').addEventListener('click', () => this.closeModal());
+                this.modalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.modalOverlay) this.closeModal();
+                });
+
+                // 絵文字プリセット
+                document.getElementById('emojiPresets').addEventListener('click', (e) => {
+                    const chip = e.target.closest('.emoji-chip');
+                    if (chip) this.toolIconInput.value = chip.dataset.emoji;
+                });
+                document.getElementById('clearEmojiBtn').addEventListener('click', () => {
+                    this.toolIconInput.value = '';
+                });
+
+                // クラス専用URL・QRモーダル
+                this.openShareModalBtn.addEventListener('click', () => this.openShareModal());
+                document.getElementById('closeShareModalBtn').addEventListener('click', () => {
+                    this.shareModalOverlay.classList.remove('active');
+                });
+                this.shareModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.shareModalOverlay) this.shareModalOverlay.classList.remove('active');
+                });
+                [this.shareYear, this.shareGrade, this.shareSubject, this.shareLockUi].forEach(el => {
+                    el.addEventListener('change', () => this.updateShareUrlPreview());
+                });
+                this.copyShareUrlBtn.addEventListener('click', () => {
+                    this.copyToClipboard(this.generatedShareUrl.textContent, 'クラス専用URLをコピーしました');
+                });
+
+                // 個別QRモーダル
+                document.getElementById('closeToolQrModalBtn').addEventListener('click', () => {
+                    this.toolQrModalOverlay.classList.remove('active');
+                });
+                this.toolQrModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.toolQrModalOverlay) this.toolQrModalOverlay.classList.remove('active');
+                });
+                this.copyToolQrUrlBtn.addEventListener('click', () => {
+                    this.copyToClipboard(this.currentQrUrl, 'ツールのURLをコピーしました');
+                });
+
+                // バックアップ
+                this.backupBtn.addEventListener('click', () => this.exportBackupJson());
+
+                // 年度管理
+                this.manageYearsBtn.addEventListener('click', () => this.openYearModal());
+                this.closeYearModalBtn.addEventListener('click', () => this.closeYearModal());
+                this.yearModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.yearModalOverlay) this.closeYearModal();
+                });
+                this.addYearBtn.addEventListener('click', () => this.handleAddYear());
+
+                // フォーム送信
+                this.toolForm.addEventListener('submit', (e) => this.handleSubmit(e));
+
+                // 教科タブ
+                this.subjectTabs.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.tab-btn');
+                    if (btn) {
+                        this.selectSubject(btn.dataset.subject);
+                    }
+                });
+
+                // フィルター変更（自動記憶）
+                this.filterYear.addEventListener('change', (e) => {
+                    this.currentYear = e.target.value;
+                    this.savePrefs();
+                    this.renderTools();
+                });
+                this.filterGrade.addEventListener('change', (e) => {
+                    this.currentGrade = e.target.value;
+                    this.savePrefs();
+                    this.renderTools();
+                });
+                this.filterVisibility.addEventListener('change', (e) => {
+                    this.currentVisibility = e.target.value;
+                    this.savePrefs();
+                    this.renderTools();
+                });
+
+                // 検索
+                this.searchInput.addEventListener('input', (e) => {
+                    this.searchKeyword = e.target.value.trim();
+                    this.searchClearBtn.style.display = this.searchKeyword ? 'block' : 'none';
+                    this.renderTools();
+                });
+                this.searchClearBtn.addEventListener('click', () => {
+                    this.searchInput.value = '';
+                    this.searchKeyword = '';
+                    this.searchClearBtn.style.display = 'none';
+                    this.renderTools();
+                });
+
+                // リセット・一括ピン解除
+                this.resetFiltersBtn.addEventListener('click', () => this.resetAllFilters());
+                this.unpinAllBtn.addEventListener('click', () => this.handleUnpinAll());
+
+                // Escapeキー
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        this.closeModal();
+                        this.closeDeleteModal();
+                        this.closeYearModal();
+                        this.shareModalOverlay.classList.remove('active');
+                        this.toolQrModalOverlay.classList.remove('active');
+                    }
+                });
+
+                // 削除モーダル
+                document.getElementById('closeDeleteModalBtn').addEventListener('click', () => this.closeDeleteModal());
+                this.cancelDeleteBtn.addEventListener('click', () => this.closeDeleteModal());
+                this.confirmDeleteBtn.addEventListener('click', () => this.executeDelete());
+                this.deleteModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === this.deleteModalOverlay) this.closeDeleteModal();
+                });
+            }
+
+            showLoading() { this.loadingOverlay.style.display = 'flex'; }
+            hideLoading() { this.loadingOverlay.style.display = 'none'; }
+
+            showToast(message) {
+                this.toastEl.textContent = message;
+                this.toastEl.classList.add('show');
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => {
+                    this.toastEl.classList.remove('show');
+                }, 2200);
+            }
+
+            async copyToClipboard(text, message = 'コピーしました') {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    this.showToast(`✅ ${message}`);
+                } catch {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    this.showToast(`✅ ${message}`);
+                }
+            }
+
+            loadPrefs() {
+                try {
+                    const raw = localStorage.getItem(PREFS_KEY);
+                    if (!raw) return;
+                    const prefs = JSON.parse(raw);
+                    if (prefs.year && (prefs.year === 'all' || this.yearManager.years.includes(prefs.year))) {
+                        this.currentYear = prefs.year;
+                        this.filterYear.value = prefs.year;
+                    }
+                    if (prefs.grade) {
+                        this.currentGrade = prefs.grade;
+                        this.filterGrade.value = prefs.grade;
+                    }
+                    if (prefs.visibility) {
+                        this.currentVisibility = prefs.visibility;
+                        this.filterVisibility.value = prefs.visibility;
+                    }
+                    if (prefs.subject) {
+                        this.currentSubject = prefs.subject;
+                    }
+                } catch (e) {
+                    console.warn('Failed to load saved preferences:', e);
+                }
+            }
+
+            savePrefs() {
+                try {
+                    localStorage.setItem(PREFS_KEY, JSON.stringify({
+                        year: this.currentYear,
+                        grade: this.currentGrade,
+                        visibility: this.currentVisibility,
+                        subject: this.currentSubject
+                    }));
+                } catch (e) {
+                    console.warn('Failed to save preferences:', e);
+                }
+                this.updateStudentLinkHref();
+            }
+
+            updateStudentLinkHref() {
+                const params = new URLSearchParams();
+                if (this.currentYear !== 'all') params.set('year', this.currentYear);
+                if (this.currentGrade !== 'all') params.set('grade', this.currentGrade);
+                if (this.currentSubject !== 'all') params.set('subject', this.currentSubject);
+                const qs = params.toString();
+                this.studentViewLink.href = qs ? `view.html?${qs}` : 'view.html';
+            }
+
+            resetAllFilters() {
+                this.currentYear = 'all';
+                this.currentGrade = 'all';
+                this.currentVisibility = 'all';
+                this.currentSubject = 'all';
+                this.searchKeyword = '';
+                this.filterYear.value = 'all';
+                this.filterGrade.value = 'all';
+                this.filterVisibility.value = 'all';
+                this.searchInput.value = '';
+                this.searchClearBtn.style.display = 'none';
+                this.savePrefs();
+                this.renderTools();
+            }
+
+            async initializeApp() {
+                this.showLoading();
+
+                onAuthStateChanged(auth, (user) => {
+                    this.handleAuthStateChange(user);
+                });
+
+                await this.yearManager.loadYears();
+                this.renderYearOptions();
+                this.loadPrefs();
+                this.updateStudentLinkHref();
+
+                await this.toolManager.loadTools();
+                this.renderTools();
+                this.hideLoading();
+            }
+
+            renderYearOptions() {
+                const years = this.yearManager.years;
+
+                this.filterYear.innerHTML = '<option value="all">すべての年度</option>';
+                this.toolYearInput.innerHTML = '<option value="全年度">全年度</option>';
+                this.shareYear.innerHTML = '<option value="all">指定しない（全年度）</option>';
+
+                years.forEach(y => {
+                    [this.filterYear, this.toolYearInput, this.shareYear].forEach(sel => {
+                        const opt = document.createElement('option');
+                        opt.value = y;
+                        opt.textContent = y;
+                        sel.appendChild(opt);
+                    });
+                });
+
+                if (this.currentYear !== 'all' && years.includes(this.currentYear)) {
+                    this.filterYear.value = this.currentYear;
+                }
+            }
+
+            openShareModal() {
+                this.shareYear.value = this.currentYear !== 'all' ? this.currentYear : (this.yearManager.years[0] || 'all');
+                this.shareGrade.value = this.currentGrade !== 'all' ? this.currentGrade : 'all';
+                this.shareSubject.value = this.currentSubject;
+                this.shareLockUi.checked = true;
+                this.updateShareUrlPreview();
+                this.shareModalOverlay.classList.add('active');
+            }
+
+            updateShareUrlPreview() {
+                const base = new URL('view.html', window.location.href);
+                if (this.shareYear.value !== 'all') base.searchParams.set('year', this.shareYear.value);
+                if (this.shareGrade.value !== 'all') base.searchParams.set('grade', this.shareGrade.value);
+                if (this.shareSubject.value !== 'all') base.searchParams.set('subject', this.shareSubject.value);
+                if (this.shareLockUi.checked) base.searchParams.set('lock', '1');
+
+                const finalUrl = base.toString();
+                this.generatedShareUrl.textContent = finalUrl;
+                this.previewShareUrlBtn.href = finalUrl;
+
+                this.shareQrContainer.innerHTML = '';
+                new QRCode(this.shareQrContainer, {
+                    text: finalUrl,
+                    width: 190,
+                    height: 190
+                });
+            }
+
+            openToolQrModal(tool) {
+                this.currentQrUrl = tool.url;
+                this.toolQrTitle.textContent = `${tool.icon || SUBJECT_EMOJIS[tool.subject] || '🔗'} ${tool.name}`;
+                this.toolQrContainer.innerHTML = '';
+                new QRCode(this.toolQrContainer, {
+                    text: tool.url,
+                    width: 210,
+                    height: 210
+                });
+                this.toolQrModalOverlay.classList.add('active');
+            }
+
+            exportBackupJson() {
+                const payload = {
+                    exportedAt: new Date().toISOString(),
+                    years: this.yearManager.years,
+                    toolCount: this.toolManager.tools.length,
+                    tools: this.toolManager.tools
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const dateStr = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `giga-tool-portal-backup-${dateStr}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                this.showToast('💾 バックアップJSONを保存しました');
+            }
+
+            openYearModal() {
+                this.renderYearList();
+                this.yearModalOverlay.classList.add('active');
+                this.newYearInput.focus();
+            }
+
+            closeYearModal() {
+                this.yearModalOverlay.classList.remove('active');
+                this.newYearInput.value = '';
+            }
+
+            renderYearList() {
+                this.yearList.innerHTML = '';
+                this.yearManager.years.forEach(y => {
+                    const li = document.createElement('li');
+                    li.style.display = 'flex';
+                    li.style.justifyContent = 'space-between';
+                    li.style.alignItems = 'center';
+                    li.style.padding = '0.5rem';
+                    li.style.borderBottom = '1px solid var(--border-color)';
+
+                    const text = document.createElement('span');
+                    text.textContent = y;
+                    text.style.fontWeight = 'bold';
+
+                    const delBtn = document.createElement('button');
+                    delBtn.textContent = '選択肢から外す';
+                    delBtn.style.background = '#fee2e2';
+                    delBtn.style.color = '#dc2626';
+                    delBtn.style.border = 'none';
+                    delBtn.style.padding = '0.3rem 0.6rem';
+                    delBtn.style.borderRadius = '4px';
+                    delBtn.style.cursor = 'pointer';
+                    delBtn.onclick = async () => {
+                        if (confirm(`「${y}」を年度の選択肢から外しますか？（登録済みツール自体は消えません）`)) {
+                            this.showLoading();
+                            await this.yearManager.deleteYear(y);
+                            this.renderYearOptions();
+                            this.renderYearList();
+                            if (this.currentYear === y) {
+                                this.currentYear = 'all';
+                                this.filterYear.value = 'all';
+                                this.savePrefs();
+                            }
+                            this.renderTools();
+                            this.hideLoading();
+                        }
+                    };
+
+                    li.appendChild(text);
+                    li.appendChild(delBtn);
+                    this.yearList.appendChild(li);
+                });
+            }
+
+            async handleAddYear() {
+                const newYear = this.newYearInput.value.trim();
+                if (!newYear) return;
+
+                this.showLoading();
+                await this.yearManager.addYear(newYear);
+                this.newYearInput.value = '';
+                this.renderYearOptions();
+                this.renderYearList();
+                this.hideLoading();
+                this.showToast(`📅 ${newYear} を追加しました`);
+            }
+
+            async handleLogin() {
+                try {
+                    await signInWithPopup(auth, provider);
+                } catch (error) {
+                    console.error("Login failed:", error);
+                    alert("ログインに失敗しました。");
+                }
+            }
+
+            async handleLogout() {
+                try {
+                    await signOut(auth);
+                } catch (error) {
+                    console.error("Logout failed:", error);
+                }
+            }
+
+            async handleAuthStateChange(user) {
+                const isAdmin = user ? await isAdminUser(user) : false;
+                // 照合中にログイン状態が変わっていたら、古い結果は使わない
+                if ((auth.currentUser ? auth.currentUser.uid : null) !== (user ? user.uid : null)) return;
+                if (user) {
+                    this.isAdmin = isAdmin;
+                    this.userInfo.textContent = user.email;
+                    this.userInfo.style.display = 'block';
+                    this.loginBtn.style.display = 'none';
+                    this.logoutBtn.style.display = 'inline-flex';
+
+                    if (this.isAdmin) {
+                        this.openModalBtn.style.display = 'inline-flex';
+                        this.manageYearsBtn.style.display = 'inline-flex';
+                        this.backupBtn.style.display = 'inline-flex';
+                        this.visibilityFilterGroup.style.display = 'flex';
+                    } else {
+                        this.openModalBtn.style.display = 'none';
+                        this.manageYearsBtn.style.display = 'none';
+                        this.backupBtn.style.display = 'none';
+                        this.visibilityFilterGroup.style.display = 'none';
+                    }
+                } else {
+                    this.isAdmin = false;
+                    this.userInfo.style.display = 'none';
+                    this.loginBtn.style.display = 'inline-flex';
+                    this.logoutBtn.style.display = 'none';
+                    this.openModalBtn.style.display = 'none';
+                    this.manageYearsBtn.style.display = 'none';
+                    this.backupBtn.style.display = 'none';
+                    this.visibilityFilterGroup.style.display = 'none';
+                }
+                this.renderTools();
+            }
+
+            openModal(tool = null, isDuplicate = false) {
+                this.editingId = (tool && !isDuplicate) ? tool.id : null;
+                this.modalTitle.textContent = this.editingId ? 'ツールを編集' : (isDuplicate ? 'ツールを複製して追加' : 'ツールを追加');
+                this.submitBtn.textContent = this.editingId ? '更新する' : '追加する';
+
+                if (tool) {
+                    this.toolIdInput.value = this.editingId || '';
+                    this.toolNameInput.value = isDuplicate ? `${tool.name}（コピー）` : (tool.name || '');
+                    this.toolUrlInput.value = tool.url || '';
+                    this.toolSubjectInput.value = tool.subject || '';
+                    this.toolYearInput.value = tool.year || '全年度';
+                    this.toolGradeInput.value = tool.grade || '全学年';
+                    this.toolUnitInput.value = tool.unit || '';
+                    this.toolMemoInput.value = tool.memo || '';
+                    this.toolIconInput.value = tool.icon || '';
+                    this.toolPinnedInput.checked = Boolean(tool.pinned);
+                    this.toolHiddenInput.checked = Boolean(tool.hidden);
+                } else {
+                    this.toolForm.reset();
+                    this.toolIdInput.value = '';
+                    // 現在選択中のフィルターを初期値に自動反映
+                    const defaultYear = this.currentYear !== 'all'
+                        ? this.currentYear
+                        : (this.yearManager.years[0] || '全年度');
+                    this.toolYearInput.value = defaultYear;
+                    this.toolGradeInput.value = this.currentGrade !== 'all' ? this.currentGrade : '全学年';
+                    this.toolSubjectInput.value = this.currentSubject !== 'all' ? this.currentSubject : '';
+                    this.toolUnitInput.value = '';
+                    this.toolMemoInput.value = '';
+                    this.toolIconInput.value = '';
+                    this.toolPinnedInput.checked = false;
+                    this.toolHiddenInput.checked = false;
+                }
+
+                this.modalOverlay.classList.add('active');
+                this.toolNameInput.focus();
+            }
+
+            closeModal() {
+                this.modalOverlay.classList.remove('active');
+                this.editingId = null;
+                this.toolForm.reset();
+            }
+
+            async handleSubmit(e) {
+                e.preventDefault();
+                this.showLoading();
+
+                const toolData = {
+                    name: this.toolNameInput.value.trim(),
+                    url: this.toolUrlInput.value.trim(),
+                    subject: this.toolSubjectInput.value,
+                    year: this.toolYearInput.value,
+                    grade: this.toolGradeInput.value,
+                    unit: this.toolUnitInput.value.trim(),
+                    memo: this.toolMemoInput.value.trim(),
+                    icon: this.toolIconInput.value.trim(),
+                    pinned: this.toolPinnedInput.checked,
+                    hidden: this.toolHiddenInput.checked
+                };
+
+                try {
+                    const wasEditing = Boolean(this.editingId);
+                    if (wasEditing) {
+                        await this.toolManager.updateTool(this.editingId, toolData);
+                    } else {
+                        await this.toolManager.addTool(toolData);
+                    }
+
+                    await this.toolManager.loadTools();
+                    this.closeModal();
+                    this.renderTools();
+                    this.showToast(wasEditing ? '✅ ツール情報を更新しました' : '✅ 新しいツールを追加しました');
+                } catch (error) {
+                    console.error("Error submitting tool:", error);
+                    alert("保存に失敗しました。管理者ログイン状態を確認してください。");
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            async togglePin(tool) {
+                if (!this.isAdmin) return;
+                const nextVal = !tool.pinned;
+                try {
+                    await this.toolManager.updateTool(tool.id, { pinned: nextVal });
+                    this.renderTools();
+                    this.showToast(nextVal ? '⭐「いま使うツール」にピン留めしました' : 'ピン留めを解除しました');
+                } catch (e) {
+                    console.error(e);
+                    alert('ピン留めの更新に失敗しました。');
+                }
+            }
+
+            async toggleHidden(tool) {
+                if (!this.isAdmin) return;
+                const nextVal = !tool.hidden;
+                try {
+                    await this.toolManager.updateTool(tool.id, { hidden: nextVal });
+                    this.renderTools();
+                    this.showToast(nextVal ? '🙈 児童用ページから非表示にしました' : '👁️ 児童用ページに公開しました');
+                } catch (e) {
+                    console.error(e);
+                    alert('表示状態の更新に失敗しました。');
+                }
+            }
+
+            async handleUnpinAll() {
+                if (!this.isAdmin) return;
+                const pinnedTools = this.toolManager.tools.filter(t => t.pinned);
+                if (pinnedTools.length === 0) return;
+                if (!confirm(`現在ピン留め中の ${pinnedTools.length} 件をすべて解除しますか？（ツール自体は消えません）`)) return;
+
+                this.showLoading();
+                try {
+                    await Promise.all(pinnedTools.map(t => this.toolManager.updateTool(t.id, { pinned: false })));
+                    this.renderTools();
+                    this.showToast('⭐ すべてのピン留めを解除しました');
+                } catch (e) {
+                    console.error(e);
+                    alert('ピン留め解除に失敗しました。');
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            selectSubject(subject) {
+                this.currentSubject = subject;
+                this.savePrefs();
+                this.renderTools();
+            }
+
+            updateTabButtons(counts) {
+                this.subjectTabs.querySelectorAll('.tab-btn').forEach(btn => {
+                    const subj = btn.dataset.subject;
+                    btn.classList.toggle('active', subj === this.currentSubject);
+                    const count = counts[subj] || 0;
+                    const baseLabel = subj === 'all' ? '📚 すべて' : `${SUBJECT_EMOJIS[subj] || '📁'} ${subj}`;
+                    btn.innerHTML = count > 0
+                        ? `${baseLabel} <span class="tab-count">${count}</span>`
+                        : baseLabel;
+                });
+            }
+
+            renderTools() {
+                const filterState = {
+                    subject: this.currentSubject,
+                    year: this.currentYear,
+                    grade: this.currentGrade,
+                    visibility: this.currentVisibility,
+                    keyword: this.searchKeyword,
+                    isAdmin: this.isAdmin
+                };
+
+                const counts = this.toolManager.getSubjectCounts(filterState);
+                this.updateTabButtons(counts);
+
+                const tools = this.toolManager.getTools(filterState);
+                const totalVisiblePool = this.isAdmin
+                    ? this.toolManager.tools.length
+                    : this.toolManager.tools.filter(t => !t.hidden).length;
+
+                const isFiltered = this.currentYear !== 'all'
+                    || this.currentGrade !== 'all'
+                    || this.currentSubject !== 'all'
+                    || (this.isAdmin && this.currentVisibility !== 'all')
+                    || Boolean(this.searchKeyword);
+
+                this.resetFiltersBtn.style.display = isFiltered ? 'inline-block' : 'none';
+
+                const pinnedCount = this.toolManager.tools.filter(t => t.pinned).length;
+                this.unpinAllBtn.style.display = (this.isAdmin && pinnedCount > 0) ? 'inline-block' : 'none';
+                if (pinnedCount > 0) {
+                    this.unpinAllBtn.textContent = `⭐ ピン留めを一括解除 (${pinnedCount})`;
+                }
+
+                this.resultSummary.textContent = isFiltered
+                    ? `表示中: ${tools.length}件（全 ${totalVisiblePool} 件中）`
+                    : `全 ${totalVisiblePool} 件を表示中`;
+
+                if (tools.length === 0) {
+                    this.toolsGrid.innerHTML = '';
+                    this.emptyState.style.display = 'block';
+                    return;
+                }
+
+                this.emptyState.style.display = 'none';
+                this.toolsGrid.innerHTML = tools.map(tool => this.createToolCard(tool)).join('');
+
+                // イベント結線
+                this.toolsGrid.querySelectorAll('.open-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool && /^https?:\/\//i.test(tool.url)) {
+                            window.open(tool.url, '_blank', 'noopener,noreferrer');
+                        }
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.copy-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.copyToClipboard(tool.url, `「${tool.name}」のURLをコピーしました`);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.qr-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.openToolQrModal(tool);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.pin-toggle-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.togglePin(tool);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.hide-toggle-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.toggleHidden(tool);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.openModal(tool, false);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.dup-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.openModal(tool, true);
+                    });
+                });
+
+                this.toolsGrid.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const tool = this.toolManager.getToolById(btn.dataset.id);
+                        if (tool) this.openDeleteModal(tool);
+                    });
+                });
+            }
+
+            createToolCard(tool) {
+                const subj = this.escapeHtml(tool.subject || 'その他');
+                const cardClasses = [
+                    'tool-card',
+                    tool.pinned ? 'is-pinned' : '',
+                    tool.hidden ? 'is-hidden' : ''
+                ].filter(Boolean).join(' ');
+
+                const customIconHtml = tool.icon
+                    ? `<span class="card-custom-icon">${this.escapeHtml(tool.icon)}</span>`
+                    : '';
+                const unitHtml = tool.unit
+                    ? `<span class="card-unit" title="${this.escapeHtml(tool.unit)}">📌 ${this.escapeHtml(tool.unit)}</span>`
+                    : '';
+                const memoHtml = tool.memo
+                    ? `<div class="card-memo">${this.escapeHtml(tool.memo)}</div>`
+                    : '';
+
+                return `
+                    <div class="${cardClasses}">
+                        <div class="card-header ${subj}"></div>
+                        <div class="card-content">
+                            <div class="card-top-row">
+                                <div class="tool-meta">
+                                    <span class="meta-badge">${this.escapeHtml(tool.year || '全年度')}</span>
+                                    <span class="meta-badge">${this.escapeHtml(tool.grade || '全学年')}</span>
+                                    ${tool.pinned ? '<span class="pin-badge">⭐ いま使う</span>' : ''}
+                                    ${tool.hidden ? '<span class="hidden-badge">🙈 非表示中</span>' : ''}
+                                </div>
+                                ${this.isAdmin ? `
+                                <div class="quick-toggles">
+                                    <button type="button" class="icon-toggle-btn pin-toggle-btn ${tool.pinned ? 'active-pin' : ''}" data-id="${this.escapeHtml(tool.id)}" title="${tool.pinned ? 'ピン留めを解除' : '「いま使うツール」にピン留め'}">${tool.pinned ? '⭐' : '☆'}</button>
+                                    <button type="button" class="icon-toggle-btn hide-toggle-btn ${tool.hidden ? 'active-hide' : ''}" data-id="${this.escapeHtml(tool.id)}" title="${tool.hidden ? '児童用ページに公開する' : '児童用ページから隠す（アーカイブ）'}">${tool.hidden ? '🙈' : '👁️'}</button>
+                                </div>
+                                ` : ''}
+                            </div>
+                            <div class="subject-unit-row">
+                                <span class="card-subject ${subj}">${subj}</span>
+                                ${unitHtml}
+                            </div>
+                            <div class="card-title-row">
+                                ${customIconHtml}
+                                <h3 class="card-title">${this.escapeHtml(tool.name)}</h3>
+                            </div>
+                            ${memoHtml}
+                            <p class="card-url">${this.escapeHtml(tool.url)}</p>
+                            <div class="card-actions-wrap">
+                                <div class="card-actions">
+                                    <button type="button" class="card-btn open-btn" data-id="${this.escapeHtml(tool.id)}">🚀 開く</button>
+                                    <button type="button" class="card-btn sub-action-btn copy-btn" data-id="${this.escapeHtml(tool.id)}" title="URLをコピー">📋 コピー</button>
+                                    <button type="button" class="card-btn sub-action-btn qr-btn" data-id="${this.escapeHtml(tool.id)}" title="QRコードを拡大表示">📱 QR</button>
+                                </div>
+                                ${this.isAdmin ? `
+                                <div class="card-actions">
+                                    <button type="button" class="card-btn edit-btn" data-id="${this.escapeHtml(tool.id)}">✏️ 編集</button>
+                                    <button type="button" class="card-btn dup-btn" data-id="${this.escapeHtml(tool.id)}" title="このツールをもとに複製作成">📄 複製</button>
+                                    <button type="button" class="card-btn delete-btn" data-id="${this.escapeHtml(tool.id)}" title="削除">🗑</button>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text == null ? '' : String(text);
+                return div.innerHTML;
+            }
+
+            openDeleteModal(tool) {
+                this.pendingDeleteId = tool.id;
+                this.deleteToolName.textContent = tool.name;
+                this.deleteModalOverlay.classList.add('active');
+            }
+
+            closeDeleteModal() {
+                this.deleteModalOverlay.classList.remove('active');
+                this.pendingDeleteId = null;
+            }
+
+            async executeDelete() {
+                if (!this.pendingDeleteId) return;
+
+                this.showLoading();
+                try {
+                    await this.toolManager.deleteTool(this.pendingDeleteId);
+                    await this.toolManager.loadTools();
+                    this.renderTools();
+                    this.closeDeleteModal();
+                    this.showToast('🗑 ツールを削除しました');
+                } catch (error) {
+                    console.error("Error deleting tool:", error);
+                    alert("削除に失敗しました。");
+                } finally {
+                    this.hideLoading();
+                }
+            }
+        }
+
+        const toolManager = new ToolManager();
+        const yearManager = new YearManager();
+        new UIController(toolManager, yearManager);
+    </script>
+</body>
+
+</html>

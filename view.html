@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>デジ活ツール</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #f0f4f8;
+            --bg-secondary: #ffffff;
+            --text-primary: #1a202c;
+            --text-secondary: #4a5568;
+            --text-muted: #718096;
+            --border-color: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --radius: 16px;
+
+            /* 教科カラー */
+            --color-kokugo: #ef4444;
+            --color-sansu: #3b82f6;
+            --color-rika: #22c55e;
+            --color-shakai: #f97316;
+            --color-eigo: #a855f7;
+            --color-ongaku: #ec4899;
+            --color-zuko: #eab308;
+            --color-taiiku: #06b6d4;
+            --color-sonota: #6b7280;
+            --color-dotoku: #14b8a6;
+            --color-kateika: #f43f5e;
+            --color-sogo: #6366f1;
+            --color-gakkatsu: #84cc16;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'BIZ UDPGothic', 'UD Digi Kyokasho N-R', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'Meiryo', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        /* Chromebookの画面高（768px等）でも圧迫しないスッキリしたヘッダー */
+        .header {
+            background: white;
+            padding: 0.75rem 1.5rem;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            gap: 1rem;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            font-size: 1.35rem;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .header h1::before {
+            content: '🎒';
+            font-size: 1.4rem;
+        }
+
+        .class-context-badge {
+            display: none;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            border: 2px solid #90cdf4;
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 0.22rem 0.8rem;
+            border-radius: 50px;
+        }
+
+        .teacher-link {
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 0.45rem 0.95rem;
+            background: #f7fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .teacher-link:hover {
+            background: #e2e8f0;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 1.25rem 1rem 2.5rem;
+        }
+
+        /* フィルター（lock=1のときは非表示になり画面を広く使える） */
+        .filter-container {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.1rem;
+            justify-content: center;
+            align-items: center;
+            background: white;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+
+        .filter-group select {
+            padding: 0.45rem 0.7rem;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: var(--text-primary);
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        /* 教科タブ（Chromebookのタッチ・トラックパッド両対応） */
+        .subject-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            margin-bottom: 1.35rem;
+            justify-content: center;
+        }
+
+        .tab-btn {
+            padding: 0.6rem 1.15rem;
+            border: 2px solid transparent;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.18s;
+            background: white;
+            color: var(--text-secondary);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-family: inherit;
+        }
+
+        .tab-btn:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e0;
+        }
+
+        .tab-btn.active {
+            color: white;
+            transform: scale(1.04);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+            border-color: transparent;
+        }
+
+        .tab-count {
+            font-size: 0.78rem;
+            padding: 0.05rem 0.45rem;
+            border-radius: 20px;
+            background: #edf2f7;
+            color: var(--text-secondary);
+        }
+
+        .tab-btn.active .tab-count {
+            background: rgba(255, 255, 255, 0.28);
+            color: white;
+        }
+
+        /* 教科別アクティブカラー */
+        .tab-btn[data-subject="all"].active { background: #2d3748; }
+        .tab-btn[data-subject="国語"].active { background: var(--color-kokugo); }
+        .tab-btn[data-subject="算数"].active { background: var(--color-sansu); }
+        .tab-btn[data-subject="理科"].active { background: var(--color-rika); }
+        .tab-btn[data-subject="社会"].active { background: var(--color-shakai); }
+        .tab-btn[data-subject="英語"].active { background: var(--color-eigo); }
+        .tab-btn[data-subject="音楽"].active { background: var(--color-ongaku); }
+        .tab-btn[data-subject="図工"].active { background: var(--color-zuko); }
+        .tab-btn[data-subject="体育"].active { background: var(--color-taiiku); }
+        .tab-btn[data-subject="道徳"].active { background: var(--color-dotoku); }
+        .tab-btn[data-subject="家庭科"].active { background: var(--color-kateika); }
+        .tab-btn[data-subject="総合"].active { background: var(--color-sogo); }
+        .tab-btn[data-subject="学活"].active { background: var(--color-gakkatsu); }
+        .tab-btn[data-subject="その他"].active { background: var(--color-sonota); }
+
+        /* ⭐ いま使うツール（ピン留め強調エリア） */
+        .pinned-section {
+            display: none;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 3px solid #f59e0b;
+            border-radius: 20px;
+            padding: 1.1rem 1.25rem 1.3rem;
+            margin-bottom: 1.6rem;
+            box-shadow: var(--shadow);
+        }
+
+        .pinned-section-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 0.9rem;
+        }
+
+        .section-sub-label {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin: 0 0 0.85rem 0.25rem;
+            display: none;
+        }
+
+        /* カードグリッド */
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 1.2rem;
+        }
+
+        .tool-card {
+            background: white;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: transform 0.18s, box-shadow 0.18s;
+            border: 2px solid transparent;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .tool-card.is-pinned {
+            border-color: #f59e0b;
+            box-shadow: 0 6px 14px rgba(245, 158, 11, 0.18);
+        }
+
+        .card-header {
+            height: 10px;
+            background: var(--color-sonota);
+        }
+
+        .card-header.国語, .subject-badge.国語 { background: var(--color-kokugo); }
+        .card-header.算数, .subject-badge.算数 { background: var(--color-sansu); }
+        .card-header.理科, .subject-badge.理科 { background: var(--color-rika); }
+        .card-header.社会, .subject-badge.社会 { background: var(--color-shakai); }
+        .card-header.英語, .subject-badge.英語 { background: var(--color-eigo); }
+        .card-header.音楽, .subject-badge.音楽 { background: var(--color-ongaku); }
+        .card-header.図工, .subject-badge.図工 { background: var(--color-zuko); }
+        .card-header.体育, .subject-badge.体育 { background: var(--color-taiiku); }
+        .card-header.道徳, .subject-badge.道徳 { background: var(--color-dotoku); }
+        .card-header.家庭科, .subject-badge.家庭科 { background: var(--color-kateika); }
+        .card-header.総合, .subject-badge.総合 { background: var(--color-sogo); }
+        .card-header.学活, .subject-badge.学活 { background: var(--color-gakkatsu); }
+        .card-header.その他, .subject-badge.その他 { background: var(--color-sonota); }
+
+        .card-body {
+            padding: 1.2rem 1.3rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.65rem;
+        }
+
+        .subject-badge {
+            display: inline-block;
+            padding: 0.22rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: white;
+            background: var(--color-sonota);
+        }
+
+        .unit-badge {
+            display: inline-block;
+            padding: 0.2rem 0.65rem;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: bold;
+            color: #2b6cb0;
+            background: #ebf8ff;
+            border: 1px solid #bee3f8;
+        }
+
+        .pin-tag {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #f59e0b;
+        }
+
+        .meta-badge {
+            background: #edf2f7;
+            color: var(--text-secondary);
+            padding: 0.18rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: bold;
+        }
+
+        .title-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin: 0.2rem 0 0.75rem 0;
+        }
+
+        .tool-icon {
+            font-size: 2rem;
+            line-height: 1.15;
+            flex-shrink: 0;
+        }
+
+        .tool-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            margin: 0;
+            color: var(--text-primary);
+            line-height: 1.35;
+            word-break: break-word;
+        }
+
+        .tool-memo {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #2d3748;
+            background: #f7fafc;
+            border-left: 4px solid #63b3ed;
+            padding: 0.45rem 0.7rem;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 0.9rem;
+            line-height: 1.45;
+            word-break: break-word;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.65rem;
+            margin-top: auto;
+            padding-top: 0.35rem;
+        }
+
+        .open-btn {
+            flex: 1;
+            background: #2d3748;
+            color: white;
+            text-decoration: none;
+            padding: 0.8rem 1rem;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1.05rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            transition: background 0.18s, transform 0.15s;
+        }
+
+        .tool-card.is-pinned .open-btn {
+            background: #d97706;
+        }
+
+        .tool-card.is-pinned .open-btn:hover {
+            background: #b45309;
+        }
+
+        .open-btn:hover {
+            background: #1a202c;
+            transform: scale(1.01);
+        }
+
+        .qr-btn {
+            width: 50px;
+            flex-shrink: 0;
+            background: white;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .qr-btn:hover {
+            background: #f7fafc;
+            border-color: #cbd5e0;
+        }
+
+        /* 空状態 */
+        .empty-state {
+            display: none;
+            text-align: center;
+            padding: 3.5rem 1.5rem;
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 3.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* QRモーダル */
+        .qr-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+            padding: 1rem;
+        }
+
+        .qr-modal {
+            background: white;
+            padding: 2.2rem 2.5rem;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 92%;
+            animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.86); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #qrCodeContainer {
+            margin: 1.5rem auto;
+            display: flex;
+            justify-content: center;
+        }
+
+        #qrToolName {
+            font-size: 1.35rem;
+            font-weight: bold;
+            margin-bottom: 0.4rem;
+        }
+
+        .close-qr-btn {
+            margin-top: 0.6rem;
+            padding: 0.7rem 2.2rem;
+            font-size: 1.05rem;
+            font-weight: bold;
+            background: #edf2f7;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .close-qr-btn:hover {
+            background: #e2e8f0;
+        }
+
+        @media (max-width: 640px) {
+            .header { padding: 0.75rem 1rem; }
+            .header h1 { font-size: 1.15rem; }
+            .tab-btn { padding: 0.5rem 0.9rem; font-size: 0.9rem; }
+            .tools-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="header-left">
+            <h1>デジ活ツール</h1>
+            <span id="classContextBadge" class="class-context-badge"></span>
+        </div>
+        <a href="index.html" id="teacherLink" class="teacher-link">先生用ページへ</a>
+    </header>
+
+    <div class="container">
+        <div class="filter-container" id="filterContainer">
+            <div class="filter-group">
+                <label for="filterYear">年度:</label>
+                <select id="filterYear">
+                    <option value="all">すべての年度</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filterGrade">学年:</label>
+                <select id="filterGrade">
+                    <option value="all">すべての学年</option>
+                    <option value="1年生">1年生</option>
+                    <option value="2年生">2年生</option>
+                    <option value="3年生">3年生</option>
+                    <option value="4年生">4年生</option>
+                    <option value="5年生">5年生</option>
+                    <option value="6年生">6年生</option>
+                </select>
+            </div>
+        </div>
+
+        <nav class="subject-tabs" id="subjectTabs">
+            <button class="tab-btn active" data-subject="all">📚 すべて</button>
+            <button class="tab-btn" data-subject="国語">📖 国語</button>
+            <button class="tab-btn" data-subject="算数">🔢 算数</button>
+            <button class="tab-btn" data-subject="理科">🔬 理科</button>
+            <button class="tab-btn" data-subject="社会">🌍 社会</button>
+            <button class="tab-btn" data-subject="英語">🔤 英語</button>
+            <button class="tab-btn" data-subject="音楽">🎵 音楽</button>
+            <button class="tab-btn" data-subject="図工">🎨 図工</button>
+            <button class="tab-btn" data-subject="体育">⚽ 体育</button>
+            <button class="tab-btn" data-subject="道徳">🧡 道徳</button>
+            <button class="tab-btn" data-subject="家庭科">🍳 家庭科</button>
+            <button class="tab-btn" data-subject="総合">🔍 総合</button>
+            <button class="tab-btn" data-subject="学活">🏫 学活</button>
+            <button class="tab-btn" data-subject="その他">📁 その他</button>
+        </nav>
+
+        <!-- ⭐ ピン留めされた「いま使うツール」枠 -->
+        <section class="pinned-section" id="pinnedSection">
+            <div class="pinned-section-header">
+                <span>⭐</span>
+                <span>いま使うツール</span>
+            </div>
+            <div class="tools-grid" id="pinnedGrid"></div>
+        </section>
+
+        <h2 class="section-sub-label" id="allToolsLabel">📚 ツールいちらん</h2>
+        <div class="tools-grid" id="toolsGrid"></div>
+
+        <div class="empty-state" id="emptyState">
+            <div class="empty-state-icon">📭</div>
+            <p style="font-size: 1.1rem; font-weight: bold; color: var(--text-primary); margin: 0 0 0.3rem;">表示できるツールがありません</p>
+            <p style="margin: 0; font-size: 0.9rem;">べつの教科のボタンを押してみてください</p>
+        </div>
+    </div>
+
+    <!-- QRモーダル -->
+    <div class="qr-modal-overlay" id="qrModalOverlay">
+        <div class="qr-modal">
+            <div id="qrToolName">ツール名</div>
+            <div id="qrCodeContainer"></div>
+            <button type="button" class="close-qr-btn" id="closeQrBtn">とじる</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.2/firebase-app.js";
+        import { getFirestore, collection, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.2/firebase-firestore.js";
+
+        const STUDENT_PREFS_KEY = 'giga_portal_student_prefs_v1';
+
+        const SUBJECT_EMOJIS = {
+            '国語': '📖', '算数': '🔢', '理科': '🔬', '社会': '🌍',
+            '英語': '🔤', '音楽': '🎵', '図工': '🎨', '体育': '⚽',
+            '道徳': '🧡', '家庭科': '🍳', '総合': '🔍', '学活': '🏫',
+            'その他': '📁'
+        };
+
+        // Firebase設定（index.htmlと同一）
+        const firebaseConfig = {
+            apiKey: "AIzaSyBx2B8AemAyoXFNR6kmWk1OCsnUNHFc4kI",
+            authDomain: "gen-lang-client-0309545089.firebaseapp.com",
+            projectId: "gen-lang-client-0309545089",
+            storageBucket: "gen-lang-client-0309545089.firebasestorage.app",
+            messagingSenderId: "400466016438",
+            appId: "1:400466016438:web:eed4fc62974097e26cce17",
+            measurementId: "G-XL68PEV1QD"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const toolsCol = collection(db, 'tools');
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramYear = urlParams.get('year');
+        const paramGrade = urlParams.get('grade');
+        const paramSubject = urlParams.get('subject');
+        const isLocked = urlParams.get('lock') === '1';
+
+        let allTools = [];
+        let currentSubject = paramSubject || 'all';
+        let currentYear = paramYear || 'all';
+        let currentGrade = paramGrade || 'all';
+
+        const filterContainer = document.getElementById('filterContainer');
+        const filterYearSelect = document.getElementById('filterYear');
+        const filterGradeSelect = document.getElementById('filterGrade');
+        const teacherLink = document.getElementById('teacherLink');
+        const classContextBadge = document.getElementById('classContextBadge');
+        const subjectTabs = document.getElementById('subjectTabs');
+        const pinnedSection = document.getElementById('pinnedSection');
+        const pinnedGrid = document.getElementById('pinnedGrid');
+        const allToolsLabel = document.getElementById('allToolsLabel');
+        const toolsGrid = document.getElementById('toolsGrid');
+        const emptyState = document.getElementById('emptyState');
+        const qrModalOverlay = document.getElementById('qrModalOverlay');
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function toMillis(ts) {
+            if (!ts) return 0;
+            if (typeof ts.toMillis === 'function') return ts.toMillis();
+            if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+            return 0;
+        }
+
+        function applyLockModeUI() {
+            if (isLocked) {
+                filterContainer.style.display = 'none';
+                teacherLink.style.display = 'none';
+            }
+            const labels = [];
+            if (currentYear !== 'all') labels.push(currentYear);
+            if (currentGrade !== 'all') labels.push(currentGrade);
+            if (labels.length > 0) {
+                classContextBadge.textContent = labels.join('・');
+                classContextBadge.style.display = 'inline-block';
+                document.title = `デジ活ツール（${labels.join(' ')}）`;
+            } else {
+                classContextBadge.style.display = 'none';
+                document.title = 'デジ活ツール';
+            }
+        }
+
+        function loadSavedPrefsIfNoUrlParams() {
+            if (paramYear || paramGrade || isLocked) return;
+            try {
+                const raw = localStorage.getItem(STUDENT_PREFS_KEY);
+                if (!raw) return;
+                const prefs = JSON.parse(raw);
+                if (prefs.year) currentYear = prefs.year;
+                if (prefs.grade) currentGrade = prefs.grade;
+            } catch (e) {
+                console.warn('Failed to load student prefs:', e);
+            }
+        }
+
+        function saveStudentPrefs() {
+            if (isLocked) return;
+            try {
+                localStorage.setItem(STUDENT_PREFS_KEY, JSON.stringify({
+                    year: currentYear,
+                    grade: currentGrade
+                }));
+            } catch (e) {
+                console.warn('Failed to save student prefs:', e);
+            }
+        }
+
+        async function loadTools() {
+            try {
+                loadSavedPrefsIfNoUrlParams();
+
+                const docRef = doc(db, 'config', 'general');
+                const docSnap = await getDoc(docRef);
+                let years = ['2026年度'];
+
+                if (docSnap.exists() && Array.isArray(docSnap.data().years) && docSnap.data().years.length > 0) {
+                    years = docSnap.data().years;
+                }
+                if (paramYear && paramYear !== 'all' && !years.includes(paramYear)) {
+                    years = [paramYear, ...years];
+                }
+
+                years.forEach(y => {
+                    const opt = document.createElement('option');
+                    opt.value = y;
+                    opt.textContent = y;
+                    filterYearSelect.appendChild(opt);
+                });
+
+                if (currentYear !== 'all' && years.includes(currentYear)) {
+                    filterYearSelect.value = currentYear;
+                } else if (!paramYear) {
+                    currentYear = 'all';
+                }
+                filterGradeSelect.value = currentGrade;
+                applyLockModeUI();
+
+                const snapshot = await getDocs(toolsCol);
+                allTools = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .filter(t => !t.hidden) // 非表示（アーカイブ）は児童画面に出さない（既存データはhidden未定義のため全て表示）
+                    .sort((a, b) => {
+                        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+                        if (pinDiff !== 0) return pinDiff;
+                        return toMillis(b.createdAt) - toMillis(a.createdAt);
+                    });
+
+                updateFilteredTools();
+            } catch (error) {
+                console.error("Error loading tools:", error);
+            }
+        }
+
+        function matchesYearAndGrade(tool) {
+            if (currentYear !== 'all') {
+                if (tool.year && tool.year !== '全年度' && tool.year !== currentYear) return false;
+            }
+            if (currentGrade !== 'all') {
+                if (tool.grade && tool.grade !== '全学年' && tool.grade !== currentGrade) return false;
+            }
+            return true;
+        }
+
+        function updateTabBadges(poolByYearGrade) {
+            const counts = { all: poolByYearGrade.length };
+            poolByYearGrade.forEach(t => {
+                const s = t.subject || 'その他';
+                counts[s] = (counts[s] || 0) + 1;
+            });
+
+            subjectTabs.querySelectorAll('.tab-btn').forEach(btn => {
+                const subj = btn.dataset.subject;
+                btn.classList.toggle('active', subj === currentSubject);
+                const count = counts[subj] || 0;
+                const baseLabel = subj === 'all' ? '📚 すべて' : `${SUBJECT_EMOJIS[subj] || '📁'} ${subj}`;
+                btn.innerHTML = count > 0
+                    ? `${baseLabel} <span class="tab-count">${count}</span>`
+                    : baseLabel;
+            });
+        }
+
+        function createCardElement(tool, showPinnedBadge = false) {
+            const subj = tool.subject || 'その他';
+            const safeSubj = escapeHtml(subj);
+            const displayIcon = tool.icon || SUBJECT_EMOJIS[subj] || '🚀';
+            const safeUrl = /^https?:\/\//i.test(tool.url || '') ? escapeHtml(tool.url) : '#';
+
+            const card = document.createElement('div');
+            card.className = `tool-card${tool.pinned ? ' is-pinned' : ''}`;
+
+            const unitHtml = tool.unit
+                ? `<span class="unit-badge">📌 ${escapeHtml(tool.unit)}</span>`
+                : '';
+            const memoHtml = tool.memo
+                ? `<div class="tool-memo">${escapeHtml(tool.memo)}</div>`
+                : '';
+            const metaBadgesHtml = !isLocked
+                ? `<span class="meta-badge">${escapeHtml(tool.year || '全年度')}</span>
+                   <span class="meta-badge">${escapeHtml(tool.grade || '全学年')}</span>`
+                : '';
+
+            card.innerHTML = `
+                <div class="card-header ${safeSubj}"></div>
+                <div class="card-body">
+                    <div class="badge-row">
+                        <span class="subject-badge ${safeSubj}">${SUBJECT_EMOJIS[subj] || '📄'} ${safeSubj}</span>
+                        ${unitHtml}
+                        ${showPinnedBadge && tool.pinned ? '<span class="pin-tag">⭐ いま使う</span>' : ''}
+                        ${metaBadgesHtml}
+                    </div>
+                    <div class="title-row">
+                        <span class="tool-icon">${escapeHtml(displayIcon)}</span>
+                        <h2 class="tool-title">${escapeHtml(tool.name)}</h2>
+                    </div>
+                    ${memoHtml}
+                    <div class="action-buttons">
+                        <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="open-btn">
+                            🚀 ひらく
+                        </a>
+                        <button type="button" class="qr-btn" title="QRコードを表示">
+                            📱
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            const qrBtn = card.querySelector('.qr-btn');
+            qrBtn.addEventListener('click', () => showQr(tool.name, tool.url));
+
+            return card;
+        }
+
+        function updateFilteredTools() {
+            const pool = allTools.filter(t => matchesYearAndGrade(t));
+            updateTabBadges(pool);
+
+            // 「すべて」タブのときは、ピン留めツールを上部の特別枠に分離して大きく見せる
+            if (currentSubject === 'all') {
+                const pinnedList = pool.filter(t => t.pinned);
+                const restList = pool.filter(t => !t.pinned);
+
+                pinnedGrid.innerHTML = '';
+                toolsGrid.innerHTML = '';
+
+                if (pinnedList.length > 0) {
+                    pinnedList.forEach(t => pinnedGrid.appendChild(createCardElement(t, false)));
+                    pinnedSection.style.display = 'block';
+                    allToolsLabel.style.display = restList.length > 0 ? 'block' : 'none';
+                } else {
+                    pinnedSection.style.display = 'none';
+                    allToolsLabel.style.display = 'none';
+                }
+
+                restList.forEach(t => toolsGrid.appendChild(createCardElement(t, false)));
+                emptyState.style.display = pool.length === 0 ? 'block' : 'none';
+            } else {
+                // 特定の教科タブを選んでいるときは、その教科のピン留めツールを先頭に並べる
+                pinnedSection.style.display = 'none';
+                allToolsLabel.style.display = 'none';
+                toolsGrid.innerHTML = '';
+
+                const subjectTools = pool.filter(t => t.subject === currentSubject);
+                subjectTools.forEach(t => toolsGrid.appendChild(createCardElement(t, true)));
+                emptyState.style.display = subjectTools.length === 0 ? 'block' : 'none';
+            }
+        }
+
+        subjectTabs.addEventListener('click', (e) => {
+            const btn = e.target.closest('.tab-btn');
+            if (!btn) return;
+            currentSubject = btn.dataset.subject;
+            updateFilteredTools();
+        });
+
+        filterYearSelect.addEventListener('change', (e) => {
+            currentYear = e.target.value;
+            saveStudentPrefs();
+            applyLockModeUI();
+            updateFilteredTools();
+        });
+
+        filterGradeSelect.addEventListener('change', (e) => {
+            currentGrade = e.target.value;
+            saveStudentPrefs();
+            applyLockModeUI();
+            updateFilteredTools();
+        });
+
+        function showQr(name, url) {
+            document.getElementById('qrToolName').textContent = name || '';
+            const container = document.getElementById('qrCodeContainer');
+            container.innerHTML = '';
+            new QRCode(container, {
+                text: url || '',
+                width: 210,
+                height: 210
+            });
+            qrModalOverlay.style.display = 'flex';
+        }
+
+        function closeQrModal() {
+            qrModalOverlay.style.display = 'none';
+        }
+
+        document.getElementById('closeQrBtn').addEventListener('click', closeQrModal);
+        qrModalOverlay.addEventListener('click', (e) => {
+            if (e.target === qrModalOverlay) closeQrModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeQrModal();
+        });
+
+        loadTools();
+    </script>
+</body>
+
+</html>
